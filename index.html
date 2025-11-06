@@ -1,0 +1,698 @@
+Berikut satu file HTML lengkap (termasuk CSS & JavaScript) yang bisa kamu simpan sebagai tictactoe.html dan langsung buka di browser. Sudah memenuhi semua permintaan: desain neon biru-ungu, grid 3x3 dengan animasi, judul, tombol suara di pojok kanan atas, AI (minimax), efek suara & musik (menggunakan Web Audio, sehingga tidak perlu file eksternal), tombol Main Lagi setelah game selesai, responsif, dan semua kode diberi komentar singkat.
+
+Salin seluruh isi di bawah ke file .html lalu buka dengan browser.
+
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>🎯 Tic Tac Toe - Lawan Komputer</title>
+<style>
+  /* ---------- Variables & Reset ---------- */
+  :root{
+    --bg1: #05051a;
+    --neon-blue: #56ccff;
+    --neon-purple: #8a2be2;
+    --glass: rgba(255,255,255,0.04);
+    --card: rgba(255,255,255,0.03);
+    --accent: linear-gradient(135deg,var(--neon-blue),var(--neon-purple));
+    --cell-size: clamp(72px, 18vmin, 120px); /* responsive cell size */
+    --gap: clamp(8px, 1.5vmin, 14px);
+    --font-sans: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --radius: 14px;
+    --shadow: 0 6px 24px rgba(0,0,0,0.6);
+    --glow: 0 0 22px rgba(86,204,255,0.14), 0 0 44px rgba(138,43,226,0.06);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:var(--font-sans);
+    background:
+      radial-gradient(1200px 600px at 10% 10%, rgba(86,204,255,0.06), transparent 8%),
+      radial-gradient(1000px 500px at 90% 90%, rgba(138,43,226,0.05), transparent 10%),
+      var(--bg1);
+    color:#e9f2ff;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:4vmin;
+  }
+
+  /* ---------- Container ---------- */
+  .container{
+    width: min(98vw, 980px);
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius: 18px;
+    padding: clamp(14px,2.6vmin,28px);
+    box-shadow: var(--shadow);
+    position:relative;
+    overflow:hidden;
+    border: 1px solid rgba(255,255,255,0.03);
+  }
+
+  /* glowing decorative borders */
+  .container::before, .container::after{
+    content:"";
+    position:absolute; inset:0; z-index:0;
+    pointer-events:none;
+  }
+  .container::before{
+    background: radial-gradient(40% 60% at 10% 20%, rgba(86,204,255,0.08), transparent 10%),
+                radial-gradient(30% 40% at 90% 80%, rgba(138,43,226,0.06), transparent 10%);
+    mix-blend-mode: screen;
+  }
+
+  /* ---------- Header ---------- */
+  .header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:1rem;
+    position:relative;
+    z-index:2;
+    margin-bottom: clamp(10px,2vmin,18px);
+  }
+  h1{
+    font-size: clamp(18px, 3vmin, 28px);
+    margin:0;
+    letter-spacing:0.6px;
+    display:flex;
+    align-items:center;
+    gap:.6rem;
+    text-shadow: 0 2px 8px rgba(90,30,160,0.18);
+  }
+  .subtitle{
+    font-size: clamp(12px,1.6vmin,14px);
+    opacity:0.8;
+  }
+
+  /* sound toggle button */
+  .sound-btn{
+    background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+    border:1px solid rgba(255,255,255,0.04);
+    padding:.5rem .7rem;
+    border-radius:10px;
+    cursor:pointer;
+    display:inline-flex;
+    gap:.5rem;
+    align-items:center;
+    transition:transform .12s ease, box-shadow .12s ease;
+    user-select:none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sound-btn:active{ transform: translateY(1px) }
+  .sound-icon{
+    font-size:1.1rem;
+    filter: drop-shadow(0 6px 12px rgba(86,204,255,0.06));
+  }
+
+  /* ---------- Board area ---------- */
+  .board-wrap{
+    display:flex;
+    gap:clamp(12px,2vmin,20px);
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    z-index:2;
+  }
+  .board{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap:var(--gap);
+    width: calc(var(--cell-size) * 3 + var(--gap) * 2);
+    max-width: 100%;
+    background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));
+    padding:var(--gap);
+    border-radius: 14px;
+    box-shadow: var(--glow);
+    touch-action: manipulation;
+  }
+
+  /* each cell */
+  .cell{
+    width: var(--cell-size);
+    height: var(--cell-size);
+    background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));
+    border-radius: 10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size: clamp(28px, 6.5vmin, 56px);
+    cursor: pointer;
+    user-select:none;
+    transition: transform .14s cubic-bezier(.2,.9,.3,1), background .18s;
+    position:relative;
+    -webkit-tap-highlight-color: transparent;
+    border: 1px solid rgba(255,255,255,0.02);
+    filter: drop-shadow(0 6px 18px rgba(0,0,0,0.55));
+  }
+  .cell:active{ transform: scale(.98) }
+  .cell .mark{
+    transform-origin:center;
+    transition: transform .26s cubic-bezier(.2,.9,.3,1), opacity .2s;
+    opacity:0;
+    transform: scale(.6) rotate(-8deg);
+    text-shadow: 0 10px 40px rgba(0,0,0,0.55);
+  }
+  .cell.filled .mark{
+    opacity:1;
+    transform: scale(1) rotate(0deg);
+  }
+
+  /* X & O styles (neon) */
+  .mark.x{
+    color: var(--neon-blue);
+    filter: drop-shadow(0 0 10px rgba(86,204,255,0.18));
+  }
+  .mark.o{
+    color: var(--neon-purple);
+    filter: drop-shadow(0 0 12px rgba(138,43,226,0.16));
+  }
+
+  /* hover glow on pointer devices */
+  @media (hover:hover){
+    .cell:hover{ transform: translateY(-5px); box-shadow: 0 12px 36px rgba(0,0,0,0.65) }
+  }
+
+  /* ---------- Message & Controls ---------- */
+  .status{
+    margin-top: clamp(8px,1.6vmin,12px);
+    min-height: 1.6em;
+    text-align:center;
+    font-size: clamp(14px,2vmin,18px);
+    opacity:0.98;
+  }
+
+  .message{
+    display:inline-block;
+    background: linear-gradient(90deg, rgba(86,204,255,0.06), rgba(138,43,226,0.05));
+    padding: .6rem 1rem;
+    border-radius: 10px;
+    border:1px solid rgba(255,255,255,0.03);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    opacity:0;
+    transform: translateY(8px);
+    transition: opacity .4s ease, transform .4s ease;
+  }
+  .message.show{
+    opacity:1;
+    transform: translateY(0);
+  }
+
+  .controls{
+    margin-top: clamp(10px,2vmin,16px);
+    display:flex;
+    gap:.6rem;
+    align-items:center;
+    justify-content:center;
+    flex-wrap:wrap;
+  }
+  .btn{
+    padding:.6rem .9rem;
+    border-radius: 10px;
+    border:1px solid rgba(255,255,255,0.04);
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    cursor:pointer;
+    transition: transform .12s ease;
+    user-select:none;
+  }
+  .btn:active{ transform: translateY(1px) }
+
+  .btn.primary{
+    background: var(--accent);
+    color: #02021a;
+    font-weight:600;
+    padding:.6rem 1.1rem;
+    box-shadow: 0 8px 28px rgba(138,43,226,0.14);
+  }
+
+  /* winning highlight animation */
+  @keyframes winGlow {
+    0%{ box-shadow: 0 0 12px rgba(255,255,255,0.06) }
+    50%{ box-shadow: 0 0 30px rgba(255,255,255,0.18) filter: blur(1px) }
+    100%{ box-shadow: 0 0 12px rgba(255,255,255,0.06) }
+  }
+  .cell.win {
+    animation: winGlow 900ms ease-in-out infinite;
+    transform: scale(1.04);
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.03));
+  }
+
+  /* board-wide celebration for draw */
+  @keyframes boardPulse {
+    0%{ transform: scale(1); filter: blur(0) }
+    50%{ transform: scale(1.02); filter: blur(.3px) }
+    100%{ transform: scale(1); filter: blur(0) }
+  }
+  .board.draw {
+    animation: boardPulse 1000ms ease-in-out;
+  }
+
+  /* small footer note */
+  .meta{
+    margin-top:12px;
+    text-align:center;
+    font-size:12px;
+    opacity:0.6;
+  }
+
+  /* ensure big touch targets on tiny screens */
+  @media (max-width:420px){
+    .cell{ width: calc((100vw - 6vmin - 2*var(--gap)) / 3); height: calc((100vw - 6vmin - 2*var(--gap)) / 3) }
+  }
+
+</style>
+</head>
+<body>
+  <div class="container" role="application" aria-label="Tic Tac Toe Game">
+    <div class="header">
+      <div>
+        <h1>🎯 Tic Tac Toe - Lawan Komputer</h1>
+        <div class="subtitle">Pilih kotak untuk mulai — Kamu: <strong>X</strong> • Komputer: <strong>O</strong></div>
+      </div>
+
+      <button class="sound-btn" id="soundToggle" aria-pressed="true" title="Toggle music and effects">
+        <span class="sound-icon" id="soundIcon">🔊</span>
+      </button>
+    </div>
+
+    <div class="board-wrap">
+      <div class="board" id="board" aria-hidden="false">
+        <!-- 9 cells -->
+        <div class="cell" data-index="0" tabindex="0" role="button" aria-label="Kotak 1"><span class="mark"></span></div>
+        <div class="cell" data-index="1" tabindex="0" role="button" aria-label="Kotak 2"><span class="mark"></span></div>
+        <div class="cell" data-index="2" tabindex="0" role="button" aria-label="Kotak 3"><span class="mark"></span></div>
+        <div class="cell" data-index="3" tabindex="0" role="button" aria-label="Kotak 4"><span class="mark"></span></div>
+        <div class="cell" data-index="4" tabindex="0" role="button" aria-label="Kotak 5"><span class="mark"></span></div>
+        <div class="cell" data-index="5" tabindex="0" role="button" aria-label="Kotak 6"><span class="mark"></span></div>
+        <div class="cell" data-index="6" tabindex="0" role="button" aria-label="Kotak 7"><span class="mark"></span></div>
+        <div class="cell" data-index="7" tabindex="0" role="button" aria-label="Kotak 8"><span class="mark"></span></div>
+        <div class="cell" data-index="8" tabindex="0" role="button" aria-label="Kotak 9"><span class="mark"></span></div>
+      </div>
+
+      <div class="status" id="status"><span class="message" id="message">Giliranmu — sentuh kotak</span></div>
+
+      <div class="controls">
+        <button class="btn" id="resetBtn" style="display:none">Main Lagi</button>
+        <button class="btn" id="hintBtn">Mulai Baru</button>
+      </div>
+
+      <div class="meta">Desain: Neon biru-ungu • AI: Minimax sederhana • Responsive & Touch-friendly</div>
+    </div>
+  </div>
+
+<script>
+/* ===========================
+   Tic Tac Toe - Single File
+   - Vanilla JS
+   - Minimax AI for computer (O)
+   - WebAudio for click, win, and soft background loop
+   =========================== */
+
+(function(){
+  // Elements
+  const boardEl = document.getElementById('board');
+  const cells = Array.from(boardEl.querySelectorAll('.cell'));
+  const messageEl = document.getElementById('message');
+  const resetBtn = document.getElementById('resetBtn');
+  const hintBtn = document.getElementById('hintBtn');
+  const soundToggle = document.getElementById('soundToggle');
+  const soundIcon = document.getElementById('soundIcon');
+
+  // Game state
+  let board = Array(9).fill(null); // null, 'X' (player), 'O' (computer)
+  const HUMAN = 'X', AI = 'O';
+  let isPlayerTurn = true;
+  let isGameOver = false;
+
+  // Audio / Music state
+  let audioEnabled = true;
+  let audioCtx = null;
+  let bgGain = null;
+  let bgOsc = null;
+
+  // Utility: lines for winning
+  const WIN_LINES = [
+    [0,1,2],[3,4,5],[6,7,8], // rows
+    [0,3,6],[1,4,7],[2,5,8], // cols
+    [0,4,8],[2,4,6]          // diags
+  ];
+
+  /* -------------------------
+     WebAudio helpers (no external files)
+     - clickSound: short percussive beep
+     - winSound: melodic arpeggio
+     - background loop: soft pad made by oscillator + lowpass
+  ------------------------- */
+  function initAudio(){
+    try{
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      bgGain = audioCtx.createGain();
+      bgGain.gain.value = 0.04; // soft base volume
+      bgGain.connect(audioCtx.destination);
+
+      // background pad oscillator (two slightly detuned)
+      bgOsc = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      const mix = audioCtx.createGain();
+      mix.gain.value = 0.5;
+      bgOsc.type = 'sine';
+      bgOsc.frequency.value = 220;
+      osc2.type = 'sine';
+      osc2.frequency.value = 222.5; // slight detune
+      // gentle filter
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 900;
+      // slight LFO on gain for movement
+      const lfo = audioCtx.createOscillator();
+      lfo.frequency.value = 0.05;
+      const lfoGain = audioCtx.createGain();
+      lfoGain.gain.value = 0.02;
+      lfo.connect(lfoGain);
+      lfoGain.connect(bgGain.gain);
+
+      bgOsc.connect(mix);
+      osc2.connect(mix);
+      mix.connect(filter);
+      filter.connect(bgGain);
+
+      bgOsc.start();
+      osc2.start();
+      lfo.start();
+
+      // background will start quiet; resume/stop controlled by toggle
+      if(!audioEnabled) bgGain.gain.value = 0;
+    } catch(e){
+      console.warn('Audio context not available:', e);
+      audioCtx = null;
+    }
+  }
+
+  // Play a short simple click/pop using oscillator
+  function playClick(){
+    if(!audioEnabled || !audioCtx) return;
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = 880;
+    g.gain.value = 0.00001;
+    osc.connect(g);
+    g.connect(audioCtx.destination);
+    g.gain.setValueAtTime(0.00001, t);
+    g.gain.exponentialRampToValueAtTime(0.08, t+0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+0.18);
+    osc.start(t);
+    osc.stop(t+0.2);
+  }
+
+  // Play win sound (three ascending notes)
+  function playWin(){
+    if(!audioEnabled || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const freqs = [440, 660, 880];
+    freqs.forEach((f, i) => {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.value = f;
+      g.gain.value = 0.0001;
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      const t = now + i*0.11;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.14, t+0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, t+0.28);
+      o.start(t);
+      o.stop(t+0.36);
+    });
+  }
+
+  // Toggle audio on/off (music+bips)
+  function toggleAudio(){
+    audioEnabled = !audioEnabled;
+    soundIcon.textContent = audioEnabled ? '🔊' : '🔇';
+    soundToggle.setAttribute('aria-pressed', String(audioEnabled));
+    if(audioCtx && bgGain){
+      // smooth gain change
+      bgGain.gain.cancelScheduledValues(audioCtx.currentTime);
+      bgGain.gain.linearRampToValueAtTime(audioEnabled ? 0.04 : 0, audioCtx.currentTime + 0.3);
+    } else if(audioEnabled && !audioCtx){
+      // try init if toggled on and ctx missing
+      initAudio();
+    }
+  }
+
+  // -------------------------
+  // Game logic
+  // -------------------------
+  // render board
+  function render(){
+    cells.forEach((cell, idx) => {
+      const mark = cell.querySelector('.mark');
+      const val = board[idx];
+      cell.classList.toggle('filled', !!val);
+      cell.classList.remove('win');
+      if(!val){ mark.textContent = ''; mark.className = 'mark'; }
+      else if(val === 'X'){ mark.textContent = '✕'; mark.className = 'mark x' }
+      else { mark.textContent = '◯'; mark.className = 'mark o' }
+    });
+  }
+
+  // Show status message with fade animation
+  function showMessage(txt, timeout=0){
+    messageEl.textContent = txt;
+    messageEl.classList.add('show');
+    if(timeout){
+      clearTimeout(messageEl._hideTimer);
+      messageEl._hideTimer = setTimeout(()=> messageEl.classList.remove('show'), timeout);
+    }
+  }
+
+  // Check for winner or draw
+  function checkWinner(b){
+    for(const line of WIN_LINES){
+      const [a,b1,c] = line;
+      if(b[a] && b[a] === b[b1] && b[a] === b[c]){
+        return { winner: b[a], line };
+      }
+    }
+    if(b.every(Boolean)) return { winner: 'draw' };
+    return null;
+  }
+
+  // Mark winning cells visually
+  function highlightWin(line){
+    line.forEach(i => {
+      const el = cells[i];
+      el.classList.add('win');
+    });
+  }
+
+  // End game flow
+  function endGame(result){
+    isGameOver = true;
+    // show "Main Lagi" button
+    resetBtn.style.display = 'inline-block';
+    hintBtn.style.display = 'inline-block';
+    if(result === 'draw'){
+      boardEl.classList.add('draw');
+      showMessage('Seri!', 4000);
+      if(audioEnabled) playClick(); // mild effect
+    } else if(result === HUMAN){
+      // player win
+      const info = checkWinner(board);
+      if(info) highlightWin(info.line);
+      showMessage('Kamu Menang!', 5000);
+      if(audioEnabled) playWin();
+    } else {
+      const info = checkWinner(board);
+      if(info) highlightWin(info.line);
+      showMessage('Komputer Menang!', 5000);
+      if(audioEnabled) playWin();
+    }
+  }
+
+  // Player move
+  function playerMove(idx){
+    if(isGameOver || !isPlayerTurn) return;
+    if(board[idx]) return; // already filled
+    board[idx] = HUMAN;
+    render();
+    if(audioEnabled) playClick();
+    const result = checkWinner(board);
+    if(result){
+      if(result.winner === 'draw') endGame('draw');
+      else endGame(result.winner);
+      return;
+    }
+    // switch to AI
+    isPlayerTurn = false;
+    showMessage('Giliran Komputer...', 1500);
+    // small delay so user sees animation
+    setTimeout(() => aiMove(), 450);
+  }
+
+  // AI using minimax (simple)
+  function aiMove(){
+    // compute best move
+    const best = minimax(board.slice(), AI);
+    board[best.index] = AI;
+    render();
+    if(audioEnabled) playClick();
+    const result = checkWinner(board);
+    if(result){
+      if(result.winner === 'draw') endGame('draw');
+      else endGame(result.winner);
+      return;
+    }
+    isPlayerTurn = true;
+    showMessage('Giliranmu — sentuh kotak', 2000);
+  }
+
+  // Minimax implementation
+  function minimax(newBoard, player){
+    // available spots
+    const avail = [];
+    newBoard.forEach((v,i) => { if(!v) avail.push(i) });
+    // terminal states
+    const winnerInfo = checkWinner(newBoard);
+    if(winnerInfo){
+      if(winnerInfo.winner === HUMAN) return { score: -10 };
+      else if(winnerInfo.winner === AI) return { score: 10 };
+      else if(winnerInfo.winner === 'draw') return { score: 0 };
+    }
+    const moves = [];
+    for(const i of avail){
+      const move = {};
+      move.index = i;
+      newBoard[i] = player;
+      const result = minimax(newBoard, player === AI ? HUMAN : AI);
+      move.score = result.score;
+      newBoard[i] = null;
+      moves.push(move);
+    }
+    // choose best move depending on player
+    let bestMove;
+    if(player === AI){
+      // maximize
+      let bestScore = -Infinity;
+      for(const m of moves){
+        if(m.score > bestScore){ bestScore = m.score; bestMove = m; }
+      }
+    } else {
+      // minimize
+      let bestScore = Infinity;
+      for(const m of moves){
+        if(m.score < bestScore){ bestScore = m.score; bestMove = m; }
+      }
+    }
+    return bestMove;
+  }
+
+  // Reset / New Game
+  function resetGame(startPlayer=true){
+    board = Array(9).fill(null);
+    isGameOver = false;
+    isPlayerTurn = startPlayer;
+    boardEl.classList.remove('draw');
+    resetBtn.style.display = 'none';
+    render();
+    if(isPlayerTurn){
+      showMessage('Giliranmu — sentuh kotak');
+    } else {
+      showMessage('Giliran Komputer...');
+      setTimeout(()=> aiMove(), 420);
+    }
+  }
+
+  /* -------------------------
+     UI interactions binding
+  ------------------------- */
+  // init audio
+  initAudio();
+
+  // cell click handler
+  cells.forEach(el => {
+    el.addEventListener('click', ()=> {
+      const idx = Number(el.dataset.index);
+      // resume audio context on user gesture (some browsers require)
+      if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      playerMove(idx);
+    });
+    // also allow keyboard activation (Enter/Space)
+    el.addEventListener('keydown', (e) => {
+      if(e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        el.click();
+      }
+    });
+  });
+
+  // hintBtn starts new game (keeps style)
+  hintBtn.addEventListener('click', ()=> {
+    // if audio suspended, resume
+    if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    resetGame(true);
+  });
+
+  resetBtn.addEventListener('click', ()=>{
+    if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    resetGame(true);
+  });
+
+  soundToggle.addEventListener('click', ()=>{
+    // resume context if suspended and enabling audio
+    if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    toggleAudio();
+  });
+
+  // On first load, small entrance animations & initial render
+  window.addEventListener('load', ()=>{
+    render();
+    showMessage('Giliranmu — sentuh kotak');
+    // try autoplay music: start background if allowed, otherwise keep muted until user toggles.
+    if(audioCtx){
+      // attempt to increase gain smoothly
+      bgGain.gain.setValueAtTime(audioEnabled ? 0.04 : 0, audioCtx.currentTime);
+      // some browsers block auto audio; if suspended, a user click will resume
+    }
+  });
+
+  // Expose for debugging (optional)
+  window.TicTacToe = { resetGame };
+
+})();
+</script>
+</body>
+</html>
+
+
+---
+
+Catatan & Tips singkat
+
+File ini tidak membutuhkan server — langsung buka di browser (double-click).
+
+Audio memakai WebAudio sehingga tidak perlu file .mp3. Jika browser memblokir autoplay, klik salah satu tombol (mis. tombol suara 🔊/🔇 atau kotak permainan) untuk mengaktifkan audio.
+
+AI menggunakan minimax sederhana — cukup kuat untuk tidak kalah melawan langkah acak, tapi tetap cepat.
+
+UI dirancang pakai CSS Grid / clamp() / vw/vh agar responsive di ponsel, tablet, dan desktop.
+
+Kalau mau, saya bisa:
+
+Tambahkan skor (win/loss/draw counter),
+
+Menyimpan skor ke localStorage,
+
+Tambah pilihan kesulitan AI (random, minimax depth-limited),
+
+Atau ubah suara menjadi file audio jika kamu ingin suara tertentu — beri file atau minta saya sisipkan base64.
+
+
+
+Mau penyesuaian apa dulu? Contoh: tambah scoreboard, ubah warna, atau buat mode 2-player?
